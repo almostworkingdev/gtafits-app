@@ -120,7 +120,7 @@ class MainActivity : AppCompatActivity(), WebTab.Host {
             container.addView(web, FrameLayout.LayoutParams(-1, -1))
             tabs[tab] = web
         }
-        myGame = createMyGame()?.also {
+        myGame = createMyGame().also {
             it.visibility = View.GONE
             container.addView(it, FrameLayout.LayoutParams(-1, -1))
         }
@@ -131,8 +131,7 @@ class MainActivity : AppCompatActivity(), WebTab.Host {
         handle(intent)
     }
 
-    /** Task 6 replaces this with the native My game screen. */
-    private fun createMyGame(): View? = null
+    private fun createMyGame(): View = MyGameView(this)
 
     fun webTabs(): List<WebTab> = tabs.values.toList()
 
@@ -145,6 +144,7 @@ class MainActivity : AppCompatActivity(), WebTab.Host {
         current = tab
         for ((t, w) in tabs) w.visibility = if (t == tab) View.VISIBLE else View.GONE
         myGame?.visibility = if (tab == Tab.MY_GAME) View.VISIBLE else View.GONE
+        if (tab == Tab.MY_GAME) (myGame as? MyGameView)?.refresh()
         val web = tabs[tab]
         web?.ensureLoaded()
         toolbar.title = web?.title?.ifEmpty { null } ?: if (tab == Tab.MY_GAME) "My game" else getString(R.string.app_name)

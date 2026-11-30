@@ -1,0 +1,171 @@
+package com.almostworkingdev.gtafits
+
+import android.annotation.SuppressLint
+import android.graphics.Typeface
+import android.net.Uri
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
+import org.json.JSONObject
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+
+/** Native settings screen. The userscript's localStorage stays the source of truth (spec 5.5). */
+@SuppressLint("ViewConstructor", "SetTextI18n")
+class MyGameView(private val activity: MainActivity) : ScrollView(activity) {
+
+    private val dp = resources.displayMetrics.density
+    private val body = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        val p = (16 * dp).toInt()
+        setPadding(p, p, p, p)
+    }
+    private var settings = JSONObject()
+    private var found = JSONObject()
+    private var filling = false
+
+    private val offlineNote = text("Connect to the internet to load your settings.", dim = true)
+    private val standard = MaterialButton(activity, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+        .apply { id = View.generateViewId(); text = "Standard" }
+    private val ultimate = MaterialButton(activity, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+        .apply { id = View.generateViewId(); text = "Ultimate" }
+    private val edition = MaterialButtonToggleGroup(activity).apply {
+        isSingleSelection = true
+        isSelectionRequired = true
+        addView(standard, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(ultimate, LinearLayout.LayoutParams(0, -2, 1f))
+    }
+    private val hideLocked = MaterialSwitch(activity).apply {
+        text = "Hide Ultimate-only stores in the store list"
+        setTextColor(ContextCompat.getColor(activity, R.color.text))
+    }
+    private val foundCount = text("")
+    private val clearFound = MaterialButton(activity).apply { text = "Clear found stores" }
+    private val scriptInfo = text("", dim = true)
+    val appSection = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+
+    init {
+        setBackgroundColor(ContextCompat.getColor(activity, R.color.bg))
+        addView(body)
+
+        body.addView(offlineNote)
+        body.addView(heading("Edition"))
+        body.addView(edition)
+        body.addView(hideLocked)
+        body.addView(heading("Found stores"))
+        body.addView(foundCount)
+        body.addView(clearFound)
+        body.addView(text("Mark stores as found from each store's page.", dim = true))
+
+        body.addView(heading("Stores with special rules"))
+        for (s in KnownStores.all) body.addView(storeRow(s))
+
+        body.addView(heading("App"))
+        body.addView(text("Version 1.0.${BuildConfig.VERSION_CODE}"))
+        body.addView(scriptInfo)
+        body.addView(appSection)
+        body.addView(text("Unlock info comes from game guides and may change with updates.", dim = true))
+
+        edition.addOnButtonCheckedListener { _, id, checked ->
+            if (!filling && checked) {
+                settings.put("edition", if (id == ultimate.id) "ultimate" else "standard")
+                save(SettingsJs.SETTINGS, settings)
+            }
+        }
+        hideLocked.setOnCheckedChangeListener { _, on ->
+            if (!filling) {
+                settings.put("hideLocked", on)
+                save(SettingsJs.SETTINGS, settings)
+            }
+        }
+        clearFound.setOnClickListener {
+            MaterialAlertDialogBuilder(activity)
+                .setMessage("Clear all found stores?")
+                .setPositiveButton("Clear") { _, _ ->
+                    found = JSONObject()
+                    save(SettingsJs.FOUND, found)
+                    fill()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+    }
+
+    /** The first loaded tab sitting on the gtafits.com origin, where the userscript keeps its settings. */
+    private fun bridge(): WebTab? = activity.webTabs().firstOrNull {
+        it.loaded && Uri.parse(it.webView.url ?: "").host == "gtafits.com"
+    }
+
+    fun refresh() {
+        val f = File(activity.filesDir, "fixes.js")
+        scriptInfo.text = if (f.exists()) {
+            "Fix script updated " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(f.lastModified()))
+        } else {
+            "Fix script: built-in"
+        }
+
+        val web = bridge()
+        setControlsEnabled(web != null)
+        if (web == null) return
+        web.webView.evaluateJavascript(SettingsJs.READ) { result ->
+            val (s, fnd) = SettingsJs.parseRead(result)
+            settings = s
+            found = fnd
+            fill()
+        }
+    }
+
+    private fun fill() {
+        filling = true
+        edition.check(if (settings.optString("edition") == "ultimate") ultimate.id else standard.id)
+        hideLocked.isChecked = settings.optBoolean("hideLocked", false)
+        foundCount.text = "${found.length()} stores marked as found."
+        filling = false
+    }
+
+    private fun save(key: String, value: JSONObject) {
+        val web = bridge() ?: return setControlsEnabled(false)
+        web.webView.evaluateJavascript(SettingsJs.write(key, value.toString())) {
+            // The userscript reads its settings once per page load.
+            activity.webTabs().filter { it.loaded }.forEach { it.webView.reload() }
+        }
+    }
+
+    private fun setControlsEnabled(on: Boolean) {
+        offlineNote.visibility = if (on) View.GONE else View.VISIBLE
+        for (v in listOf(standard, ultimate, hideLocked, clearFound)) v.isEnabled = on
+    }
+
+    private fun storeRow(s: KnownStores.Store) = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        val p = (10 * dp).toInt()
+        setPadding(0, p, 0, p)
+        isClickable = true
+        isFocusable = true
+        setOnClickListener {
+            activity.select(Tab.STORES)
+            activity.webTabs().first { it.tab == Tab.STORES }.open("${Links.HOME}/stores/${s.id}")
+        }
+        addView(text(s.name).apply { setTypeface(typeface, Typeface.BOLD) })
+        addView(text(s.label, dim = true))
+    }
+
+    private fun heading(t: String) = text(t).apply {
+        textSize = 18f
+        setTypeface(typeface, Typeface.BOLD)
+        setPadding(0, (20 * dp).toInt(), 0, (8 * dp).toInt())
+    }
+
+    private fun text(t: String, dim: Boolean = false) = TextView(activity).apply {
+        text = t
+        textSize = if (dim) 13f else 15f
+        setTextColor(ContextCompat.getColor(activity, if (dim) R.color.text_dim else R.color.text))
+    }
+}
