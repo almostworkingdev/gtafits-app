@@ -2,7 +2,6 @@ package com.almostworkingdev.gtafits
 
 import android.annotation.SuppressLint
 import android.graphics.Typeface
-import android.net.Uri
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -102,9 +101,7 @@ class MyGameView(private val activity: MainActivity) : ScrollView(activity) {
     }
 
     /** The first loaded tab sitting on the gtafits.com origin, where the userscript keeps its settings. */
-    private fun bridge(): WebTab? = activity.webTabs().firstOrNull {
-        it.loaded && Uri.parse(it.webView.url ?: "").host == "gtafits.com"
-    }
+    private fun bridge(): WebTab? = activity.webTabs().firstOrNull { it.onSite }
 
     fun refresh() {
         val f = File(activity.filesDir, "fixes.js")

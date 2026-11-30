@@ -50,12 +50,14 @@ class WebTab(
     }
 
     val webView = WebView(context)
-    var loaded = false
-        private set
+    private val state = PageState()
+    val loaded get() = state.loaded
+
+    /** On a working gtafits.com page right now, so its localStorage holds the userscript's settings. */
+    val onSite get() = state.onSite(webView.url)
     var title = ""
         private set
     private var started = false
-    private var failed = false
     private val refresh = SwipeRefreshLayout(context)
     private val offline = offlineOverlay()
     private val docStart = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
@@ -103,23 +105,26 @@ class WebTab(
     private inner class Client : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url.toString()
-            if (!Links.isInApp(url)) {
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, request.url))
-                } catch (e: ActivityNotFoundException) {
-                    // Nothing handles it (an odd scheme): ignore the tap.
+            return when (Links.route(url, request.isForMainFrame, request.hasGesture(), request.isRedirect)) {
+                Route.ALLOW -> false
+                Route.BLOCK -> true
+                Route.REWRITE -> {
+                    view.loadUrl(Links.canonical(url))
+                    true
                 }
-                return true
+                Route.EXTERNAL -> {
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                    } catch (e: ActivityNotFoundException) {
+                        // Nothing handles it (an odd scheme): ignore the tap.
+                    }
+                    true
+                }
             }
-            if (Links.needsRewrite(url)) {
-                view.loadUrl(Links.canonical(url))
-                return true
-            }
-            return false
         }
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-            failed = false
+            state.started()
             if (!docStart && Links.isInApp(url)) {
                 // shortcut: old WebView without document-start support; the back fix may land after the router.
                 view.evaluateJavascript(script, null)
@@ -130,16 +135,13 @@ class WebTab(
         override fun onPageFinished(view: WebView, url: String) {
             refresh.isRefreshing = false
             // A failed load still fires onPageFinished; keep the overlay until a load succeeds.
-            if (!failed) offline.visibility = View.GONE
-            if (!loaded && Uri.parse(url).host == "gtafits.com") {
-                loaded = true
-                host.onFirstLoad(tab)
-            }
+            if (!state.failed) offline.visibility = View.GONE
+            if (state.finished(url)) host.onFirstLoad(tab)
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            state.error(request.isForMainFrame)
             if (request.isForMainFrame) {
-                failed = true
                 offline.visibility = View.VISIBLE
                 refresh.isRefreshing = false
             }

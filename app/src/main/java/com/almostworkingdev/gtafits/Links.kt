@@ -4,6 +4,9 @@ import java.net.URI
 
 enum class Tab { OUTFITS, STORES, MAP, MY_GAME }
 
+/** What to do with a navigation: let the WebView load it, rewrite to the canonical host, hand it to another app, or drop it. */
+enum class Route { ALLOW, REWRITE, EXTERNAL, BLOCK }
+
 /** URL rules: what stays in the app, the one canonical host, and which tab a link belongs to. */
 object Links {
     const val HOME = "https://gtafits.com"
@@ -30,6 +33,19 @@ object Links {
     }
 
     fun needsRewrite(url: String): Boolean = canonical(url) != url
+
+    /** True only for the origin where the userscript keeps its settings. */
+    fun isSite(url: String?): Boolean = url != null && uri(url)?.host?.lowercase() == "gtafits.com"
+
+    fun route(url: String, mainFrame: Boolean, gesture: Boolean, redirect: Boolean): Route {
+        val web = uri(url)?.scheme?.lowercase() in setOf("http", "https")
+        // Ad frames and scripts must not launch other apps without a tap.
+        if (!web) return if (gesture) Route.EXTERNAL else Route.BLOCK
+        if (!mainFrame) return Route.ALLOW
+        if (!isInApp(url)) return Route.EXTERNAL
+        // If the server itself redirects to www, accept it rather than loop forever.
+        return if (needsRewrite(url) && !redirect) Route.REWRITE else Route.ALLOW
+    }
 
     fun tabFor(url: String): Tab {
         val path = uri(url)?.path ?: return Tab.OUTFITS

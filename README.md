@@ -48,3 +48,4 @@ Local build: `ANDROID_HOME=/path/to/sdk ./gradlew testDebugUnitTest assembleDebu
 - [ ] Share a gtafits store link to GTA Fits: it opens in the Stores tab.
 - [ ] On `/outfits/create`, the photo picker opens; cancel it, then open it again.
 - [ ] An affiliate or shop link opens in the browser, not in the app.
+- [ ] Open a `www.gtafits.com` link: it loads (no endless spinner).
