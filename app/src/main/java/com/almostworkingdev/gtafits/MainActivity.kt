@@ -8,6 +8,7 @@ import android.view.View
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -16,6 +17,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import java.io.File
 import java.util.concurrent.Executors
@@ -188,7 +190,41 @@ class MainActivity : AppCompatActivity(), WebTab.Host {
         progress.setProgressCompat(p, true)
     }
 
-    override fun onFirstLoad(tab: Tab) {}
+    override fun onFirstLoad(tab: Tab) {
+        // After the first page, so the check never delays startup.
+        if (tab == Tab.OUTFITS) checkForUpdate(manual = false)
+    }
+
+    /** Offers a newer GitHub Release. "Later" mutes the automatic prompt for that version only. */
+    fun checkForUpdate(manual: Boolean) {
+        val prefs = getSharedPreferences("app", MODE_PRIVATE)
+        thread {
+            val release = Updates.latest()
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                when {
+                    release == null -> if (manual) toast("Couldn't check for updates")
+                    Updates.isNewer(release.tag, BuildConfig.VERSION_CODE) &&
+                        (manual || prefs.getString("muted_tag", null) != release.tag) ->
+                        MaterialAlertDialogBuilder(this)
+                            .setTitle("Update available")
+                            .setMessage("Version 1.0.${Updates.versionOf(release.tag)} is ready.")
+                            .setPositiveButton("Download") { _, _ ->
+                                try {
+                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.url)))
+                                } catch (e: ActivityNotFoundException) {
+                                    toast("No browser found")
+                                }
+                            }
+                            .setNegativeButton("Later") { _, _ -> prefs.edit().putString("muted_tag", release.tag).apply() }
+                            .show()
+                    manual -> toast("You're up to date")
+                }
+            }
+        }
+    }
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
     override fun openFileChooser(
         cb: ValueCallback<Array<Uri>>,

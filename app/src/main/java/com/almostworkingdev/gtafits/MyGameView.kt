@@ -49,7 +49,10 @@ class MyGameView(private val activity: MainActivity) : ScrollView(activity) {
     private val foundCount = text("")
     private val clearFound = MaterialButton(activity).apply { text = "Clear found stores" }
     private val scriptInfo = text("", dim = true)
-    val appSection = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+    private val checkUpdates = MaterialButton(activity).apply {
+        text = "Check for updates"
+        setOnClickListener { activity.checkForUpdate(manual = true) }
+    }
 
     init {
         setBackgroundColor(ContextCompat.getColor(activity, R.color.bg))
@@ -70,7 +73,7 @@ class MyGameView(private val activity: MainActivity) : ScrollView(activity) {
         body.addView(heading("App"))
         body.addView(text("Version 1.0.${BuildConfig.VERSION_CODE}"))
         body.addView(scriptInfo)
-        body.addView(appSection)
+        body.addView(checkUpdates)
         body.addView(text("Unlock info comes from game guides and may change with updates.", dim = true))
 
         edition.addOnButtonCheckedListener { _, id, checked ->
