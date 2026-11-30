@@ -1,0 +1,45 @@
+package com.almostworkingdev.gtafits
+
+import java.net.URI
+
+enum class Tab { OUTFITS, STORES, MAP, MY_GAME }
+
+/** URL rules: what stays in the app, the one canonical host, and which tab a link belongs to. */
+object Links {
+    const val HOME = "https://gtafits.com"
+    private val IN_APP_HOSTS = setOf("gtafits.com", "www.gtafits.com", "cdn.gtafits.com")
+    private val SHARED_URL = Regex("""https?://(www\.)?gtafits\.com\S*""", RegexOption.IGNORE_CASE)
+
+    private fun uri(url: String): URI? = try { URI(url) } catch (e: Exception) { null }
+
+    fun isInApp(url: String): Boolean {
+        val u = uri(url) ?: return false
+        return u.scheme?.lowercase() in setOf("http", "https") && u.host?.lowercase() in IN_APP_HOSTS
+    }
+
+    /** localStorage is per origin, so www and http variants are folded into https://gtafits.com. */
+    fun canonical(url: String): String {
+        val u = uri(url) ?: return url
+        val host = u.host?.lowercase() ?: return url
+        if (host != "gtafits.com" && host != "www.gtafits.com") return url
+        if (host == "gtafits.com" && u.scheme == "https") return url
+        return URI("https", u.rawUserInfo, "gtafits.com", u.port, null, null, null).toString() +
+            (u.rawPath ?: "") +
+            (u.rawQuery?.let { "?$it" } ?: "") +
+            (u.rawFragment?.let { "#$it" } ?: "")
+    }
+
+    fun needsRewrite(url: String): Boolean = canonical(url) != url
+
+    fun tabFor(url: String): Tab {
+        val path = uri(url)?.path ?: return Tab.OUTFITS
+        return when {
+            path.startsWith("/stores") -> Tab.STORES
+            path.startsWith("/map") -> Tab.MAP
+            else -> Tab.OUTFITS
+        }
+    }
+
+    fun extractGtafitsUrl(text: String?): String? =
+        text?.let { SHARED_URL.find(it)?.value }?.let(::canonical)
+}
