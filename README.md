@@ -1,0 +1,50 @@
+# GTA Fits (personal Android app)
+
+A personal Android app for [gtafits.com](https://gtafits.com), the GTA VI outfit site. It's for one phone and isn't published anywhere.
+
+It shows the live site inside a native shell: a bottom bar (Outfits, Stores, Map, My game), a toolbar, pull-to-refresh and an offline screen. Every page gets [`gtafits-fixes.user.js`](app/src/main/assets/gtafits-fixes.user.js) injected before the site's own code runs. The script:
+
+- fixes Back jumping to the home page (the site pushes duplicate history entries)
+- marks Ultimate Edition-only stores and warns on items and outfits you can't buy on Standard
+- explains how each store unlocks, and lets you mark stores as found
+
+The **My game** tab holds your edition, the hide-Ultimate-stores toggle and your found-store count. It also lists the stores with special unlock rules.
+
+## Install on the phone
+
+1. Open the [latest release](https://github.com/almostworkingdev/gtafits-app/releases/latest) on the phone.
+2. Download `gtafits.apk`.
+3. The first time only, allow "Install unknown apps" for your browser when Android asks.
+4. Install it.
+
+New versions install over the top and keep your settings. The app tells you when a new version is out.
+
+To open gtafits links from other apps in GTA Fits, go to Android Settings → Apps → GTA Fits → Open by default → add `gtafits.com`.
+
+## Editing the store table or fixes (no reinstall)
+
+Edit [`app/src/main/assets/gtafits-fixes.user.js`](app/src/main/assets/gtafits-fixes.user.js) on GitHub. The store rules are the `STORES` table near the top, keyed by the number in `gtafits.com/stores/<number>`. Commit to `main`.
+
+The app downloads this file every time it starts. If the download is slow (more than 3 seconds) or broken, it uses the last good copy and tries again next launch. A file without `history.pushState` in it is rejected, so a bad edit can't break the app.
+
+The "Stores with special rules" list in My game is part of the app itself. It only changes when a new APK is built.
+
+## Builds
+
+GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)) runs the tests and builds a signed APK on every push to `main` that changes app code. It publishes the APK as Release `v<run number>`. Edits that only touch the fix script or docs don't trigger a build.
+
+Signing uses one fixed key, so updates install over the old app. It comes from four repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. The key file (`gtafits-release.jks`) is never committed; keep your offline copy safe. If the key is lost, the next APK won't install over the old one, and you'd have to uninstall, which wipes your settings.
+
+Local build: `ANDROID_HOME=/path/to/sdk ./gradlew testDebugUnitTest assembleDebug`
+
+## Phone checklist after a new build
+
+- [ ] Item → its store → the store list: Back goes one step at a time, never to home.
+- [ ] Standard edition: Stock 305 shows 🔒 Ultimate only and its page has the red box.
+- [ ] Switch to Ultimate in My game: the Stores tab reloads and shows ★ Ultimate.
+- [ ] Mark a store as found on its page: the My game count goes up.
+- [ ] Pull down at the top of Outfits to refresh. Dragging on Map pans the map and doesn't refresh.
+- [ ] Airplane mode: "Can't reach GTA Fits" shows, and Retry works once you're back online.
+- [ ] Share a gtafits store link to GTA Fits: it opens in the Stores tab.
+- [ ] On `/outfits/create`, the photo picker opens; cancel it, then open it again.
+- [ ] An affiliate or shop link opens in the browser, not in the app.
