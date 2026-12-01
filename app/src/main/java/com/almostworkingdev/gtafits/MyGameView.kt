@@ -45,6 +45,11 @@ class MyGameView(private val activity: MainActivity) : ScrollView(activity) {
         text = "Hide Ultimate-only stores in the store list"
         setTextColor(ContextCompat.getColor(activity, R.color.text))
     }
+    private val buyNow = MaterialSwitch(activity).apply {
+        text = "Only show stores I can shop at"
+        setTextColor(ContextCompat.getColor(activity, R.color.text))
+    }
+    private val favList = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
     private val foundCount = text("")
     private val clearFound = MaterialButton(activity).apply { text = "Clear found stores" }
     private val scriptInfo = text("", dim = true)
@@ -61,6 +66,10 @@ class MyGameView(private val activity: MainActivity) : ScrollView(activity) {
         body.addView(heading("Edition"))
         body.addView(edition)
         body.addView(hideLocked)
+        body.addView(buyNow)
+        body.addView(text("Hides stores you haven't found yet, and Ultimate stores on Standard.", dim = true))
+        body.addView(heading("Favourites"))
+        body.addView(favList)
         body.addView(heading("Found stores"))
         body.addView(foundCount)
         body.addView(clearFound)
@@ -84,6 +93,12 @@ class MyGameView(private val activity: MainActivity) : ScrollView(activity) {
         hideLocked.setOnCheckedChangeListener { _, on ->
             if (!filling) {
                 settings.put("hideLocked", on)
+                save(SettingsJs.SETTINGS, settings)
+            }
+        }
+        buyNow.setOnCheckedChangeListener { _, on ->
+            if (!filling) {
+                settings.put("buyNow", on)
                 save(SettingsJs.SETTINGS, settings)
             }
         }
@@ -111,6 +126,7 @@ class MyGameView(private val activity: MainActivity) : ScrollView(activity) {
             "Fix script: built-in"
         }
 
+        showFavourites()
         val web = bridge()
         setControlsEnabled(web != null)
         if (web == null) return
@@ -126,6 +142,7 @@ class MyGameView(private val activity: MainActivity) : ScrollView(activity) {
         filling = true
         edition.check(if (settings.optString("edition") == "ultimate") ultimate.id else standard.id)
         hideLocked.isChecked = settings.optBoolean("hideLocked", false)
+        buyNow.isChecked = settings.optBoolean("buyNow", false)
         foundCount.text = "${found.length()} stores marked as found."
         filling = false
     }
@@ -140,21 +157,39 @@ class MyGameView(private val activity: MainActivity) : ScrollView(activity) {
 
     private fun setControlsEnabled(on: Boolean) {
         offlineNote.visibility = if (on) View.GONE else View.VISIBLE
-        for (v in listOf(standard, ultimate, hideLocked, clearFound)) v.isEnabled = on
+        for (v in listOf(standard, ultimate, hideLocked, buyNow, clearFound)) v.isEnabled = on
     }
 
-    private fun storeRow(s: KnownStores.Store) = LinearLayout(activity).apply {
+    private fun showFavourites() {
+        favList.removeAllViews()
+        val favs = activity.favourites()
+        if (favs.isEmpty()) favList.addView(text("Tap ☆ at the top of any outfit, item or store to save it here.", dim = true))
+        for (f in favs) favList.addView(row(f.title, f.url.removePrefix(Links.HOME)) { activity.openUrl(f.url) }.apply {
+            setOnLongClickListener {
+                MaterialAlertDialogBuilder(activity)
+                    .setMessage("Remove \"${f.title}\" from favourites?")
+                    .setPositiveButton("Remove") { _, _ ->
+                        activity.saveFavourites(activity.favourites().filter { it.url != f.url })
+                        showFavourites()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+                true
+            }
+        })
+    }
+
+    private fun storeRow(s: KnownStores.Store) = row(s.name, s.label) { activity.openUrl("${Links.HOME}/stores/${s.id}") }
+
+    private fun row(title: String, sub: String, onTap: () -> Unit) = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
         val p = (10 * dp).toInt()
         setPadding(0, p, 0, p)
         isClickable = true
         isFocusable = true
-        setOnClickListener {
-            activity.select(Tab.STORES)
-            activity.webTabs().first { it.tab == Tab.STORES }.open("${Links.HOME}/stores/${s.id}")
-        }
-        addView(text(s.name).apply { setTypeface(typeface, Typeface.BOLD) })
-        addView(text(s.label, dim = true))
+        setOnClickListener { onTap() }
+        addView(text(title).apply { setTypeface(typeface, Typeface.BOLD) })
+        addView(text(sub, dim = true))
     }
 
     private fun heading(t: String) = text(t).apply {

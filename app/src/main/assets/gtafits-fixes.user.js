@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GTA 6 Fits – Fixes
 // @namespace    hausofstezi.gtafits
-// @version      1.0.0
+// @version      1.1.0
 // @description  Fixes the back button, marks Ultimate Edition-only stores, and shows how each store unlocks on gtafits.com
 // @match        https://gtafits.com/*
 // @match        https://www.gtafits.com/*
@@ -51,12 +51,14 @@
   const K = 'gfp:settings', KF = 'gfp:found';
   const load = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.getItem(k) || '{}')); } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-  const settings = load(K, { edition: 'standard', hideLocked: false });
+  const settings = load(K, { edition: 'standard', hideLocked: false, buyNow: false });
   const found = load(KF, {});
 
   const idFromHref = (href) => { const m = /\/stores\/(\d+)/.exec(href || ''); return m ? m[1] : null; };
   const info = (id) => STORES[id] || { t: 'discover', msg: DEFAULT_MSG };
   const locked = (id) => info(id).t === ULT && settings.edition === 'standard';
+  // "Can shop here now": not edition-locked, and either open from the start or marked found
+  const available = (id) => !locked(id) && (info(id).t === START || !!found[id]);
 
   function badgeFor(id) {
     const i = info(id);
@@ -112,7 +114,8 @@
       }
       // Hide Ultimate-only store cards on the store list if asked to
       const isList = /^\/stores\/?$/.test(location.pathname);
-      (a.closest('.rounded-card') || a).classList.toggle('gfp-hidden', isList && settings.hideLocked && locked(id));
+      const hide = (settings.hideLocked && locked(id)) || (settings.buyNow && !available(id));
+      (a.closest('.rounded-card') || a).classList.toggle('gfp-hidden', isList && hide);
     });
   }
 
@@ -145,16 +148,18 @@
     const old = document.getElementById('gfp-list');
     const h1 = document.querySelector('main h1');
     if (!/^\/stores\/?$/.test(location.pathname) || !h1) { if (old) old.remove(); return; }
-    if (old && old.dataset.v === settings.edition) return;
+    const v = settings.edition + settings.buyNow;
+    if (old && old.dataset.v === v) return;
     if (old) old.remove();
     const box = document.createElement('div');
-    box.id = 'gfp-list'; box.dataset.v = settings.edition; box.className = 'gfp-box gfp-blue';
+    box.id = 'gfp-list'; box.dataset.v = v; box.className = 'gfp-box gfp-blue';
     box.innerHTML = '<b>Stores aren\'t unlocked automatically.</b> Unless a store is marked <span class="gfp-b gfp-green">Open from start</span>, ' +
       'you have to discover it by driving through its area. ' +
       (settings.edition === 'standard'
         ? '<span class="gfp-b gfp-red">🔒 Ultimate only</span> stores are closed on your Standard Edition. '
         : 'You\'re set to Ultimate, so <span class="gfp-b gfp-gold">★ Ultimate</span> stores are open to you. ') +
-      'Tap a store for its unlock details, and mark the ones you\'ve found. Change your edition with the ⚙ button.';
+      'Tap a store for its unlock details, and mark the ones you\'ve found.' +
+      (settings.buyNow ? ' <b>Showing only stores you can shop at.</b>' : '');
     h1.insertAdjacentElement('afterend', box);
   }
 
@@ -168,6 +173,7 @@
     const h1 = document.querySelector('main h1');
     let msg = '';
     if (isItem && ids.length && ids.every(locked)) msg = '🔒 This item is only sold at Ultimate Edition stores, so you can\'t buy it on Standard.';
+    else if (isItem && settings.buyNow && ids.length && !ids.some(available)) msg = '🛒 None of the stores you can shop at sell this yet. Find one of the stores below first.';
     if (isOutfit) { const n = new Set(ids.filter(locked)).size; if (n) msg = `🔒 ${n} store${n > 1 ? 's' : ''} in this outfit ${n > 1 ? 'are' : 'is'} Ultimate Edition only. Pieces marked "Ultimate only" can't be bought on Standard.`; }
     if (!msg || !h1) { if (old) old.remove(); return; }
     if (old && old.textContent === msg) return;
@@ -188,11 +194,13 @@
         <div class="gfp-seg"><button data-e="standard" class="${settings.edition === 'standard' ? 'on' : ''}">Standard</button>
         <button data-e="ultimate" class="${settings.edition === 'ultimate' ? 'on' : ''}">Ultimate</button></div>
         <label><input type="checkbox" ${settings.hideLocked ? 'checked' : ''} data-h> Hide Ultimate-only stores in the store list</label>
+        <label><input type="checkbox" ${settings.buyNow ? 'checked' : ''} data-b> Only show stores I can shop at</label>
         <div class="gfp-small">${Object.keys(found).length} stores marked as found.</div>
         <button data-r>Clear found stores</button>
         <div class="gfp-small" style="margin-top:10px">Unlock info comes from game guides and may change with updates.</div>`;
       p.querySelectorAll('[data-e]').forEach((b) => b.onclick = () => { settings.edition = b.dataset.e; save(K, settings); draw(); refresh(true); });
       p.querySelector('[data-h]').onchange = (e) => { settings.hideLocked = e.target.checked; save(K, settings); refresh(true); };
+      p.querySelector('[data-b]').onchange = (e) => { settings.buyNow = e.target.checked; save(K, settings); refresh(true); };
       p.querySelector('[data-r]').onclick = () => { for (const k in found) delete found[k]; save(KF, found); draw(); refresh(true); };
     };
     draw();

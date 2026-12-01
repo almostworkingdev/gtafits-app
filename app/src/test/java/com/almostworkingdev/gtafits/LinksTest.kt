@@ -38,4 +38,10 @@ class LinksTest {
         assertNull(Links.extractGtafitsUrl("nothing here https://example.com"))
         assertNull(Links.extractGtafitsUrl(null))
     }
+
+    @Test fun extractDropsTrailingPunctuation() {
+        assertEquals("https://gtafits.com/stores/1", Links.extractGtafitsUrl("(see https://gtafits.com/stores/1)"))
+        assertEquals("https://gtafits.com/outfit/9", Links.extractGtafitsUrl("this one: https://gtafits.com/outfit/9."))
+        assertEquals("https://gtafits.com/outfit/9", Links.extractGtafitsUrl("\"https://gtafits.com/outfit/9\","))
+    }
 }

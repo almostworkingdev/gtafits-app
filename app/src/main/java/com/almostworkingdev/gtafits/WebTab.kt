@@ -46,6 +46,7 @@ class WebTab(
         fun onTitle(tab: Tab, title: String)
         fun onProgress(tab: Tab, p: Int)
         fun onFirstLoad(tab: Tab)
+        fun onUrl(tab: Tab)
         fun openFileChooser(cb: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams): Boolean
     }
 
@@ -95,11 +96,9 @@ class WebTab(
         webView.loadUrl(Links.canonical(url))
     }
 
-    /** After process death: returns false if there was nothing to restore. */
-    fun restore(state: android.os.Bundle?): Boolean {
-        if (state == null || webView.restoreState(state) == null) return false
-        started = true
-        return true
+    /** After process death: picks up where the tab was. */
+    fun restore(state: android.os.Bundle?) {
+        if (state != null && webView.restoreState(state) != null) started = true
     }
 
     private inner class Client : WebViewClient() {
@@ -138,6 +137,9 @@ class WebTab(
             if (!state.failed) offline.visibility = View.GONE
             if (state.finished(url)) host.onFirstLoad(tab)
         }
+
+        // Also fires for the site's pushState navigations, so the toolbar star follows the page.
+        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = host.onUrl(tab)
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             state.error(request.isForMainFrame)

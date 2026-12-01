@@ -1,0 +1,24 @@
+# GTA Fits app: improvements round 1
+
+Date: 2026-12-01. Builds on `2026-11-30-gtafits-app-design.md`. Scott asked for all four suggested improvements, then had the signing key deleted from the dev container.
+
+## What changed and why
+
+1. **Leftover review minors fixed:**
+   - A shared or launch link only opens on a fresh launch or a new intent, never when Android restores the app.
+   - Trailing punctuation is stripped from shared links.
+   - An unchanged fix-script download no longer rewrites the cache, so "Fix script updated" shows when the rules actually changed.
+   - Only `main` publishes Releases.
+   - Small cleanups: tab progress on switch, no dead return value.
+2. **"Only show stores I can shop at"** (`settings.buyNow` in `gfp:settings`). A store is available when it isn't edition-locked and is either open from the start or marked found.
+   - On the store list, unavailable stores are hidden.
+   - On item pages, a note shows when no available store sells the item.
+   - The logic lives in the userscript (version 1.1.0), so later tweaks ship without a reinstall.
+   - Toggles: My game, and the script's own ⚙ panel when it's used as a desktop userscript.
+3. **Favourites.** A toolbar star on gtafits.com pages saves `{url, title}` (canonical URL, newest first) in SharedPreferences key `favourites`. My game lists them: tap opens, long-press removes. Phone only, no account.
+4. **Launcher shortcuts:** static shortcuts for Stores and Map, sent as VIEW intents for `https://gtafits.com/stores` and `/map` into the existing link routing.
+
+## Tests
+
+- JVM: `FavouritesTest`, plus new cases in `LinksTest` (trailing punctuation) and `FixScriptTest` (unchanged copy keeps its date).
+- Browser: `tests/userscript.test.cjs` runs the userscript in Chromium against fake gtafits pages. It covers the pushState dedupe, the buy-now filter on the store list and the item-page note.

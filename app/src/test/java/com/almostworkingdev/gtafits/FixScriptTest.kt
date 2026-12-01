@@ -29,6 +29,14 @@ class FixScriptTest {
         assertFalse(File(tmp.root, "fixes.js.tmp").exists())
     }
 
+    @Test fun saveLeavesIdenticalCopyUntouched() {
+        val f = File(tmp.root, "fixes.js")
+        assertTrue(FixScript.save(good, f))
+        f.setLastModified(1_000_000_000_000)
+        assertTrue(FixScript.save(good, f))
+        assertEquals(1_000_000_000_000, f.lastModified())
+    }
+
     @Test fun pickFallsBackToBundled() {
         val f = File(tmp.root, "fixes.js")
         assertEquals("bundled", FixScript.pick(f) { "bundled" })

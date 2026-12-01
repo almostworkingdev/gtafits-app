@@ -16,6 +16,8 @@ object FixScript {
 
     fun save(js: String, file: File): Boolean {
         if (!isValid(js)) return false
+        // Unchanged: keep the file's date, so My game shows when the rules last changed.
+        if (try { file.exists() && file.readText() == js } catch (e: Exception) { false }) return true
         val tmp = file.resolveSibling(file.name + ".tmp")
         return try {
             tmp.writeText(js)

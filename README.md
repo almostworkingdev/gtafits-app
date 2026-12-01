@@ -8,7 +8,15 @@ It shows the live site inside a native shell: a bottom bar (Outfits, Stores, Map
 - marks Ultimate Edition-only stores and warns on items and outfits you can't buy on Standard
 - explains how each store unlocks, and lets you mark stores as found
 
-The **My game** tab holds your edition, the hide-Ultimate-stores toggle and your found-store count. It also lists the stores with special unlock rules.
+The **My game** tab holds:
+- your edition
+- the hide-Ultimate-stores toggle
+- **Only show stores I can shop at**: hides stores you haven't found yet, plus Ultimate stores on Standard, and warns on item pages that none of your stores sell
+- your found-store count
+- your favourites
+- the stores with special unlock rules
+
+Tap ☆ in the toolbar to save any outfit, item or store as a favourite. Long-press one in My game to remove it. Long-press the app icon for shortcuts straight to Stores or Map.
 
 ## Install on the phone
 
@@ -37,6 +45,8 @@ Signing uses one fixed key, so updates install over the old app. It comes from f
 
 Local build: `ANDROID_HOME=/path/to/sdk ./gradlew testDebugUnitTest assembleDebug`
 
+Fix-script test (runs the script in Chromium against fake gtafits pages; needs Node and Playwright): `node tests/userscript.test.cjs`. Run it after editing the script.
+
 ## Phone checklist after a new build
 
 - [ ] Item → its store → the store list: Back goes one step at a time, never to home.
@@ -49,3 +59,6 @@ Local build: `ANDROID_HOME=/path/to/sdk ./gradlew testDebugUnitTest assembleDebu
 - [ ] On `/outfits/create`, the photo picker opens; cancel it, then open it again.
 - [ ] An affiliate or shop link opens in the browser, not in the app.
 - [ ] Open a `www.gtafits.com` link: it loads (no endless spinner).
+- [ ] My game → "Only show stores I can shop at": the store list shrinks to Open-from-start stores plus the ones you've marked found.
+- [ ] Star an outfit: it shows in My game, tapping it opens it, and long-pressing removes it.
+- [ ] Long-press the app icon: the Stores and Map shortcuts open the right tab.

@@ -57,5 +57,7 @@ object Links {
     }
 
     fun extractGtafitsUrl(text: String?): String? =
-        text?.let { SHARED_URL.find(it)?.value }?.let(::canonical)
+        text?.let { SHARED_URL.find(it)?.value }
+            ?.trimEnd(')', ']', '.', ',', '!', '?', ';', ':', '"', '\'')
+            ?.let(::canonical)
 }

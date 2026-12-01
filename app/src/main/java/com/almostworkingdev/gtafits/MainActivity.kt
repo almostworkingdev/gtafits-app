@@ -28,7 +28,11 @@ class MainActivity : AppCompatActivity(), WebTab.Host {
 
     @Volatile private var ready = false
     private val tabs = LinkedHashMap<Tab, WebTab>()
-    private var myGame: View? = null
+    private var myGame: MyGameView? = null
+    private val prefs by lazy { getSharedPreferences("app", MODE_PRIVATE) }
+
+    // Only a fresh launch or a new intent opens a link; a restored activity keeps its place.
+    private var pendingIntent: Intent? = null
     private var current = Tab.OUTFITS
     private var pendingUpload: ValueCallback<Array<Uri>>? = null
 
@@ -66,8 +70,11 @@ class MainActivity : AppCompatActivity(), WebTab.Host {
             insets
         }
 
-        toolbar.setOnMenuItemClickListener {
-            tabs[current]?.webView?.reload()
+        toolbar.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                R.id.action_star -> toggleFavourite()
+                else -> tabs[current]?.webView?.reload()
+            }
             true
         }
         nav.setOnItemSelectedListener { item ->
@@ -88,6 +95,7 @@ class MainActivity : AppCompatActivity(), WebTab.Host {
         })
 
         val saved = savedInstanceState
+        if (saved == null) pendingIntent = intent
         thread {
             val script = loadFixScript()
             runOnUiThread { if (!isDestroyed) setup(script, saved) }
@@ -122,7 +130,7 @@ class MainActivity : AppCompatActivity(), WebTab.Host {
             container.addView(web, FrameLayout.LayoutParams(-1, -1))
             tabs[tab] = web
         }
-        myGame = createMyGame().also {
+        myGame = MyGameView(this).also {
             it.visibility = View.GONE
             container.addView(it, FrameLayout.LayoutParams(-1, -1))
         }
@@ -130,10 +138,9 @@ class MainActivity : AppCompatActivity(), WebTab.Host {
         tabs.getValue(Tab.OUTFITS).ensureLoaded()
         select(first)
         ready = true
-        handle(intent)
+        pendingIntent?.let(::handle)
+        pendingIntent = null
     }
-
-    private fun createMyGame(): View = MyGameView(this)
 
     fun webTabs(): List<WebTab> = tabs.values.toList()
 
@@ -146,18 +153,50 @@ class MainActivity : AppCompatActivity(), WebTab.Host {
         current = tab
         for ((t, w) in tabs) w.visibility = if (t == tab) View.VISIBLE else View.GONE
         myGame?.visibility = if (tab == Tab.MY_GAME) View.VISIBLE else View.GONE
-        if (tab == Tab.MY_GAME) (myGame as? MyGameView)?.refresh()
+        if (tab == Tab.MY_GAME) myGame?.refresh()
         val web = tabs[tab]
         web?.ensureLoaded()
         toolbar.title = web?.title?.ifEmpty { null } ?: if (tab == Tab.MY_GAME) "My game" else getString(R.string.app_name)
         toolbar.menu.findItem(R.id.action_refresh)?.isVisible = web != null
-        progress.visibility = View.INVISIBLE
+        onProgress(tab, web?.webView?.progress ?: 100)
+        updateStar()
+    }
+
+    fun favourites(): List<Favourites.Fav> = Favourites.parse(prefs.getString("favourites", null))
+
+    fun saveFavourites(list: List<Favourites.Fav>) {
+        prefs.edit().putString("favourites", Favourites.toJson(list)).apply()
+        updateStar()
+    }
+
+    /** Opens a gtafits page in the tab it belongs to. */
+    fun openUrl(url: String) {
+        val tab = Links.tabFor(url)
+        select(tab)
+        tabs.getValue(tab).open(url)
+    }
+
+    private fun toggleFavourite() {
+        val web = tabs[current]?.webView ?: return
+        val url = web.url ?: return
+        val list = Favourites.toggle(favourites(), url, web.title.orEmpty())
+        saveFavourites(list)
+        toast(if (Favourites.contains(list, url)) "Added to favourites" else "Removed from favourites")
+    }
+
+    private fun updateStar() {
+        val item = toolbar.menu.findItem(R.id.action_star) ?: return
+        val url = tabs[current]?.webView?.url
+        item.isVisible = Links.isSite(url)
+        val starred = url != null && Favourites.contains(favourites(), url)
+        item.setIcon(if (starred) R.drawable.ic_star else R.drawable.ic_star_border)
+        item.title = if (starred) "Remove favourite" else "Add favourite"
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (ready) handle(intent)
+        if (ready) handle(intent) else pendingIntent = intent
     }
 
     /** Opens a gtafits link shared or tapped in another app, in the tab it belongs to. */
@@ -167,11 +206,7 @@ class MainActivity : AppCompatActivity(), WebTab.Host {
             Intent.ACTION_SEND -> Links.extractGtafitsUrl(intent.getStringExtra(Intent.EXTRA_TEXT))
             else -> null
         } ?: return
-        if (!Links.isInApp(url)) return
-        val tab = Links.tabFor(url)
-        select(tab)
-        tabs.getValue(tab).open(url)
-        intent?.action = null // don't reopen it on recreation
+        if (Links.isInApp(url)) openUrl(url)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -190,6 +225,10 @@ class MainActivity : AppCompatActivity(), WebTab.Host {
         progress.setProgressCompat(p, true)
     }
 
+    override fun onUrl(tab: Tab) {
+        if (tab == current) updateStar()
+    }
+
     override fun onFirstLoad(tab: Tab) {
         // After the first page, so the check never delays startup.
         if (tab == Tab.OUTFITS) checkForUpdate(manual = false)
@@ -197,7 +236,6 @@ class MainActivity : AppCompatActivity(), WebTab.Host {
 
     /** Offers a newer GitHub Release. "Later" mutes the automatic prompt for that version only. */
     fun checkForUpdate(manual: Boolean) {
-        val prefs = getSharedPreferences("app", MODE_PRIVATE)
         thread {
             val release = Updates.latest()
             runOnUiThread {

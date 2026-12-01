@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="stores"
+        android:icon="@drawable/shortcut_stores"
+        android:shortcutShortLabel="@string/shortcut_stores">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://gtafits.com/stores"
+            android:targetPackage="com.almostworkingdev.gtafits"
+            android:targetClass="com.almostworkingdev.gtafits.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="map"
+        android:icon="@drawable/shortcut_map"
+        android:shortcutShortLabel="@string/shortcut_map">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://gtafits.com/map"
+            android:targetPackage="com.almostworkingdev.gtafits"
+            android:targetClass="com.almostworkingdev.gtafits.MainActivity" />
+    </shortcut>
+</shortcuts>
