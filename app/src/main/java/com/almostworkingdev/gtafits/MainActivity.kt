@@ -234,32 +234,77 @@ class MainActivity : AppCompatActivity(), WebTab.Host {
         if (tab == Tab.OUTFITS) checkForUpdate(manual = false)
     }
 
-    /** Offers a newer GitHub Release. "Later" mutes the automatic prompt for that version only. */
+    // A downloaded update waiting to install: on "Install now", or when the user leaves the app.
+    @Volatile private var readyApk: File? = null
+    private var installing = false
+
+    /**
+     * Downloads a newer GitHub Release in the background, then offers to install it.
+     * Falls back to opening the release page if the download fails.
+     */
     fun checkForUpdate(manual: Boolean) {
+        readyApk?.let { if (manual) offerInstall(it) ; return }
         thread {
+            SelfUpdate.cleanUp(this)
             val release = Updates.latest()
+            val newer = release != null && Updates.isNewer(release.tag, BuildConfig.VERSION_CODE)
+            val apk = if (newer) SelfUpdate.download(this, release!!) else null
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 when {
                     release == null -> if (manual) toast("Couldn't check for updates")
-                    Updates.isNewer(release.tag, BuildConfig.VERSION_CODE) &&
-                        (manual || prefs.getString("muted_tag", null) != release.tag) ->
-                        MaterialAlertDialogBuilder(this)
-                            .setTitle("Update available")
-                            .setMessage("Version 1.0.${Updates.versionOf(release.tag)} is ready.")
-                            .setPositiveButton("Download") { _, _ ->
-                                try {
-                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.url)))
-                                } catch (e: ActivityNotFoundException) {
-                                    toast("No browser found")
-                                }
+                    !newer -> if (manual) toast("You're up to date")
+                    apk != null -> {
+                        readyApk = apk
+                        offerInstall(apk)
+                    }
+                    else -> MaterialAlertDialogBuilder(this)
+                        .setTitle("Update available")
+                        .setMessage("Version 1.0.${Updates.versionOf(release.tag)} couldn't be downloaded in the app.")
+                        .setPositiveButton("Open download page") { _, _ ->
+                            try {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.url)))
+                            } catch (e: ActivityNotFoundException) {
+                                toast("No browser found")
                             }
-                            .setNegativeButton("Later") { _, _ -> prefs.edit().putString("muted_tag", release.tag).apply() }
-                            .show()
-                    manual -> toast("You're up to date")
+                        }
+                        .setNegativeButton("Later", null)
+                        .show()
                 }
             }
         }
+    }
+
+    private fun offerInstall(apk: File) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Update ready")
+            .setMessage("GTA Fits closes while it updates. Open it again after.\n\nChoose Later and it updates next time you leave the app.")
+            .setPositiveButton("Install now") { _, _ ->
+                // Not again from onStop while Android's own install screen is showing; next open re-offers it.
+                readyApk = null
+                install(apk, background = false)
+            }
+            .setNegativeButton("Later", null)
+            .show()
+    }
+
+    private fun install(apk: File, background: Boolean) {
+        if (installing) return
+        installing = true
+        thread {
+            val ok = SelfUpdate.install(this, apk, background)
+            runOnUiThread {
+                installing = false
+                if (!ok && !background) toast("Couldn't start the update")
+            }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Leaving the app: install quietly. If Android wants a prompt, it is offered again next open.
+        val apk = readyApk
+        if (apk != null && apk.exists() && !isChangingConfigurations) install(apk, background = true)
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()

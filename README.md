@@ -25,7 +25,12 @@ Tap ☆ in the toolbar to save any outfit, item or store as a favourite. Long-pr
 3. The first time only, allow "Install unknown apps" for your browser when Android asks.
 4. Install it.
 
-New versions install over the top and keep your settings. The app tells you when a new version is out.
+New versions install over the top and keep your settings. From version 3, the app updates itself:
+- At launch it checks GitHub, downloads any newer APK into its private cache, and shows **Update ready**.
+- **Install now** installs it straight away. GTA Fits closes; open it again.
+- **Later** installs it next time you leave the app. If Android wants a confirmation then, the prompt comes back on the next open.
+- The first time, Android asks you to allow GTA Fits to install apps. On Android 12+, later updates need no prompt.
+- Android only accepts an update signed with the same key. Downloaded files are deleted once installed.
 
 To open gtafits links from other apps in GTA Fits, go to Android Settings → Apps → GTA Fits → Open by default → add `gtafits.com`.
 
@@ -62,3 +67,4 @@ Fix-script test (runs the script in Chromium against fake gtafits pages; needs N
 - [ ] My game → "Only show stores I can shop at": the store list shrinks to Open-from-start stores plus the ones you've marked found.
 - [ ] Star an outfit: it shows in My game, tapping it opens it, and long-pressing removes it.
 - [ ] Long-press the app icon: the Stores and Map shortcuts open the right tab.
+- [ ] After a newer release is out: opening the app shows "Update ready"; Install now updates it; Later updates it after you leave the app.

@@ -22,3 +22,19 @@ Date: 2026-12-01. Builds on `2026-11-30-gtafits-app-design.md`. Scott asked for 
 
 - JVM: `FavouritesTest`, plus new cases in `LinksTest` (trailing punctuation) and `FixScriptTest` (unchanged copy keeps its date).
 - Browser: `tests/userscript.test.cjs` runs the userscript in Chromium against fake gtafits pages. It covers the pushState dedupe, the buy-now filter on the store list and the item-page note.
+
+## Round 2: self-update (Scott chose options A and C)
+
+Scott didn't want to download an APK by hand for each update. The app now:
+- downloads a newer release's `.apk` asset into `cacheDir/updates/update-v<n>.apk` (a temp file, then rename; an earlier finished download is reused)
+- installs it with a `PackageInstaller` session using `USER_ACTION_NOT_REQUIRED` on API 31+
+- **A:** offers "Update ready — Install now / Later"
+- **C:** installs in `onStop` when the user leaves the app
+
+Rules:
+- A background install that needs user action is ignored and offered again on the next open. Starting activities from the background is blocked anyway.
+- Android's same-signature check is the integrity guarantee.
+- If the download fails, the app falls back to opening the release page.
+- Stale downloads are deleted on each check.
+- Needs `REQUEST_INSTALL_PACKAGES`. The first update asks the user to allow installs from GTA Fits.
+- v2 has the old updater, so v3 is installed through the browser once.

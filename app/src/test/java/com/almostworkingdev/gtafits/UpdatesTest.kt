@@ -20,8 +20,23 @@ class UpdatesTest {
     }
 
     @Test fun parse() {
-        assertEquals(Updates.Release("v3", "https://x"), Updates.parse("""{"tag_name":"v3","html_url":"https://x"}"""))
+        assertEquals(Updates.Release("v3", "https://x", null), Updates.parse("""{"tag_name":"v3","html_url":"https://x"}"""))
         assertNull(Updates.parse("nope"))
         assertNull(Updates.parse("""{"message":"Not Found"}"""))
+    }
+
+    @Test fun parseFindsApkAsset() {
+        val json = """{"tag_name":"v4","html_url":"https://x","assets":[
+            {"name":"notes.txt","browser_download_url":"https://d/notes.txt"},
+            {"name":"gtafits.apk","browser_download_url":"https://d/gtafits.apk"}]}"""
+        assertEquals("https://d/gtafits.apk", Updates.parse(json)?.apkUrl)
+    }
+
+    @Test fun downloadedApkNamesAndCleanup() {
+        assertEquals("update-v4.apk", Updates.apkName("v4"))
+        assertTrue(Updates.isStaleApk("update-v3.apk", 3))
+        assertTrue(Updates.isStaleApk("update-v2.apk", 3))
+        assertFalse(Updates.isStaleApk("update-v4.apk", 3))
+        assertTrue(Updates.isStaleApk("update-junk.apk", 3))
     }
 }

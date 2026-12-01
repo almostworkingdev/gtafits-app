@@ -8,15 +8,25 @@ import java.net.URL
 object Updates {
     private const val API = "https://api.github.com/repos/almostworkingdev/gtafits-app/releases/latest"
 
-    data class Release(val tag: String, val url: String)
+    /** [apkUrl] is the release's .apk asset, null if it has none (then the release page is opened instead). */
+    data class Release(val tag: String, val url: String, val apkUrl: String?)
 
     fun versionOf(tag: String): Int? = Regex("""v(\d+)""").matchEntire(tag)?.groupValues?.get(1)?.toIntOrNull()
 
     fun isNewer(tag: String, current: Int): Boolean = (versionOf(tag) ?: 0) > current
 
+    fun apkName(tag: String) = "update-$tag.apk"
+
+    /** Downloaded updates at or below the running version are leftovers to delete. */
+    fun isStaleApk(name: String, current: Int): Boolean =
+        (versionOf(name.removePrefix("update-").removeSuffix(".apk")) ?: 0) <= current
+
     fun parse(json: String): Release? = try {
         val o = JSONObject(json)
-        Release(o.getString("tag_name"), o.getString("html_url"))
+        val assets = o.optJSONArray("assets")
+        val apk = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
+            .firstOrNull { it.optString("name").endsWith(".apk") }?.optString("browser_download_url")
+        Release(o.getString("tag_name"), o.getString("html_url"), apk)
     } catch (e: Exception) {
         null
     }
