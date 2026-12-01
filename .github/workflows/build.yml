@@ -6,6 +6,7 @@ on:
     # Fix-script edits reach phones on their own (the app downloads it at launch), so no new APK.
     paths-ignore:
       - 'app/src/main/assets/gtafits-fixes.user.js'
+      - 'tests/**'
       - 'docs/**'
       - '**.md'
   workflow_dispatch:

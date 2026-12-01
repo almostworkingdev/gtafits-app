@@ -38,3 +38,15 @@ Rules:
 - Stale downloads are deleted on each check.
 - Needs `REQUEST_INSTALL_PACKAGES`. The first update asks the user to allow installs from GTA Fits.
 - v2 has the old updater, so v3 is installed through the browser once.
+
+## Round 3: Ultimate badge on outfit cards
+
+Scott wants to see from the feed which outfits contain pieces from Ultimate-only stores, without hiding them.
+- Feed cards don't list stores. Fetching every outfit page in the background would be the automated fetching the site's robots.txt forbids, so the script learns as Scott browses instead.
+- Opening `/outfit/<id>` records how many Ultimate-only stores it uses, in localStorage `gfp:outfits`. An outfit that no longer has any is removed.
+- Any link to a remembered outfit then gets a badge:
+  - `🔒 Ultimate items` on Standard
+  - `★ Ultimate items` on Ultimate
+  - laid over the picture when the link is an image card
+- Outfits never opened stay unmarked.
+- Userscript 1.2.0. It ships through the remote fix-script update, with no APK.

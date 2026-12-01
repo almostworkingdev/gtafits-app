@@ -66,5 +66,6 @@ Fix-script test (runs the script in Chromium against fake gtafits pages; needs N
 - [ ] Open a `www.gtafits.com` link: it loads (no endless spinner).
 - [ ] My game → "Only show stores I can shop at": the store list shrinks to Open-from-start stores plus the ones you've marked found.
 - [ ] Star an outfit: it shows in My game, tapping it opens it, and long-pressing removes it.
+- [ ] Open an outfit that uses Stock 305, go back to the feed: its card shows 🔒 Ultimate items.
 - [ ] Long-press the app icon: the Stores and Map shortcuts open the right tab.
 - [ ] After a newer release is out: opening the app shows "Update ready"; Install now updates it; Later updates it after you leave the app.
