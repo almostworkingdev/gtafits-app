@@ -11,6 +11,11 @@ enum class Route { ALLOW, REWRITE, EXTERNAL, BLOCK }
 object Links {
     const val HOME = "https://gtafits.com"
     private val IN_APP_HOSTS = setOf("gtafits.com", "www.gtafits.com", "cdn.gtafits.com")
+    // Google ad servers. Their full-screen ads can't render inside an app and leave a blurred, blank cover.
+    private val AD_DOMAINS = listOf(
+        "googlesyndication.com", "doubleclick.net", "googleadservices.com",
+        "googletagservices.com", "adservice.google.com", "adtrafficquality.google",
+    )
     private val SHARED_URL = Regex("""https?://(www\.)?gtafits\.com\S*""", RegexOption.IGNORE_CASE)
 
     private fun uri(url: String): URI? = try { URI(url) } catch (e: Exception) { null }
@@ -33,6 +38,11 @@ object Links {
     }
 
     fun needsRewrite(url: String): Boolean = canonical(url) != url
+
+    fun isAd(url: String): Boolean {
+        val host = uri(url)?.host?.lowercase() ?: return false
+        return AD_DOMAINS.any { host == it || host.endsWith(".$it") }
+    }
 
     /** True only for the origin where the userscript keeps its settings. */
     fun isSite(url: String?): Boolean = url != null && uri(url)?.host?.lowercase() == "gtafits.com"

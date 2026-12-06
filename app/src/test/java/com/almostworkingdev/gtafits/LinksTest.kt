@@ -44,4 +44,15 @@ class LinksTest {
         assertEquals("https://gtafits.com/outfit/9", Links.extractGtafitsUrl("this one: https://gtafits.com/outfit/9."))
         assertEquals("https://gtafits.com/outfit/9", Links.extractGtafitsUrl("\"https://gtafits.com/outfit/9\","))
     }
+
+    @Test fun adHosts() {
+        assertTrue(Links.isAd("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=x"))
+        assertTrue(Links.isAd("https://googleads.g.doubleclick.net/pagead/ads?x"))
+        assertTrue(Links.isAd("https://tpc.googlesyndication.com/sodar/x.js"))
+        assertTrue(Links.isAd("https://ep1.adtrafficquality.google/getconfig"))
+        assertFalse(Links.isAd("https://gtafits.com/outfits"))
+        assertFalse(Links.isAd("https://fonts.googleapis.com/css"))
+        assertFalse(Links.isAd("https://notdoubleclick.net/"))
+        assertFalse(Links.isAd("garbage"))
+    }
 }

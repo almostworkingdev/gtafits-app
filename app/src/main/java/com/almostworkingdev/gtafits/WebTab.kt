@@ -141,7 +141,13 @@ class WebTab(
         }
 
         // Also fires for the site's pushState navigations, so the toolbar star follows the page.
-        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = host.onUrl(tab)
+        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+            PageLog.add("${tab.name.lowercase()}: page ${url.removePrefix(Links.HOME)}")
+            host.onUrl(tab)
+        }
+
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+            if (Links.isAd(request.url.toString())) WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0))) else null
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
             PageLog.add("${tab.name.lowercase()}: HTTP ${response.statusCode} ${request.method} ${request.url}")
