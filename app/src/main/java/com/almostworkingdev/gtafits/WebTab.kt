@@ -8,11 +8,13 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.view.Gravity
 import android.view.View
+import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -141,7 +143,12 @@ class WebTab(
         // Also fires for the site's pushState navigations, so the toolbar star follows the page.
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = host.onUrl(tab)
 
+        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+            PageLog.add("${tab.name.lowercase()}: HTTP ${response.statusCode} ${request.method} ${request.url}")
+        }
+
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            PageLog.add("${tab.name.lowercase()}: failed ${request.url}: ${error.description}")
             state.error(request.isForMainFrame)
             if (request.isForMainFrame) {
                 offline.visibility = View.VISIBLE
@@ -157,6 +164,13 @@ class WebTab(
         }
 
         override fun onProgressChanged(view: WebView, p: Int) = host.onProgress(tab, p)
+
+        override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+            if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR || m.messageLevel() == ConsoleMessage.MessageLevel.WARNING) {
+                PageLog.add("${tab.name.lowercase()}: ${m.message()} (${m.sourceId().substringAfterLast('/')}:${m.lineNumber()})")
+            }
+            return false
+        }
 
         override fun onShowFileChooser(
             view: WebView,

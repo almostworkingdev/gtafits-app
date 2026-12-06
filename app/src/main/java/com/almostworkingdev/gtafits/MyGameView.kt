@@ -53,6 +53,11 @@ class MyGameView(private val activity: MainActivity) : ScrollView(activity) {
     private val foundCount = text("")
     private val clearFound = MaterialButton(activity).apply { text = "Clear found stores" }
     private val scriptInfo = text("", dim = true)
+    private val errors = text("", dim = true).apply {
+        typeface = Typeface.MONOSPACE
+        textSize = 11f
+        setTextIsSelectable(true)
+    }
     private val checkUpdates = MaterialButton(activity).apply {
         text = "Check for updates"
         setOnClickListener { activity.checkForUpdate(manual = true) }
@@ -83,6 +88,23 @@ class MyGameView(private val activity: MainActivity) : ScrollView(activity) {
         body.addView(scriptInfo)
         body.addView(checkUpdates)
         body.addView(text("Unlock info comes from game guides and may change with updates.", dim = true))
+
+        body.addView(heading("Page errors"))
+        body.addView(text("If something on the site gets stuck, screenshot this or tap Copy and send it.", dim = true))
+        body.addView(errors)
+        body.addView(LinearLayout(activity).apply {
+            addView(MaterialButton(activity).apply {
+                text = "Copy"
+                setOnClickListener {
+                    val cm = activity.getSystemService(android.content.ClipboardManager::class.java)
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("GTA Fits page errors", PageLog.all().joinToString("\n")))
+                }
+            })
+            addView(MaterialButton(activity).apply {
+                text = "Clear"
+                setOnClickListener { PageLog.clear(); refresh() }
+            })
+        })
 
         edition.addOnButtonCheckedListener { _, id, checked ->
             if (!filling && checked) {
@@ -127,6 +149,7 @@ class MyGameView(private val activity: MainActivity) : ScrollView(activity) {
         }
 
         showFavourites()
+        errors.text = PageLog.all().joinToString("\n").ifEmpty { "No errors recorded since the app opened." }
         val web = bridge()
         setControlsEnabled(web != null)
         if (web == null) return
