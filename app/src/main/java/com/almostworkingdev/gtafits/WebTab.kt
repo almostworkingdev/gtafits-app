@@ -21,7 +21,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.google.android.material.button.MaterialButton
@@ -34,7 +33,9 @@ const val PRELUDE =
 
 private val ORIGINS = setOf("https://gtafits.com", "https://www.gtafits.com")
 
-/** One bottom-bar tab: a WebView with the fix script, pull-to-refresh and an offline overlay. */
+/** One bottom-bar tab: a WebView with the fix script and an offline overlay.
+ * No pull-to-refresh: SwipeRefreshLayout steals drags from the site's filter drawer (it only sees the
+ * page's scrollY, not inner scrollers), which left the drawer stuck half-open. Toolbar ⟳ reloads. */
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor")
 class WebTab(
     context: Context,
@@ -61,7 +62,6 @@ class WebTab(
     var title = ""
         private set
     private var started = false
-    private val refresh = SwipeRefreshLayout(context)
     private val offline = offlineOverlay()
     private val docStart = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
 
@@ -81,11 +81,7 @@ class WebTab(
         webView.webViewClient = Client()
         webView.webChromeClient = Chrome()
 
-        refresh.setColorSchemeColors(ContextCompat.getColor(context, R.color.accent))
-        refresh.setOnChildScrollUpCallback { _, _ -> tab == Tab.MAP || webView.scrollY > 0 }
-        refresh.setOnRefreshListener { webView.reload() }
-        refresh.addView(webView)
-        addView(refresh)
+        addView(webView)
         addView(offline)
     }
 
@@ -134,7 +130,6 @@ class WebTab(
         }
 
         override fun onPageFinished(view: WebView, url: String) {
-            refresh.isRefreshing = false
             // A failed load still fires onPageFinished; keep the overlay until a load succeeds.
             if (!state.failed) offline.visibility = View.GONE
             if (state.finished(url)) host.onFirstLoad(tab)
@@ -158,7 +153,6 @@ class WebTab(
             state.error(request.isForMainFrame)
             if (request.isForMainFrame) {
                 offline.visibility = View.VISIBLE
-                refresh.isRefreshing = false
             }
         }
     }

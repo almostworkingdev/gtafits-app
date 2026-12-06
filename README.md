@@ -2,7 +2,7 @@
 
 A personal Android app for [gtafits.com](https://gtafits.com), the GTA VI outfit site. It's for one phone and isn't published anywhere.
 
-It shows the live site inside a native shell: a bottom bar (Outfits, Stores, Map, My game), a toolbar, pull-to-refresh and an offline screen. Every page gets [`gtafits-fixes.user.js`](app/src/main/assets/gtafits-fixes.user.js) injected before the site's own code runs. The script:
+It shows the live site inside a native shell: a bottom bar (Outfits, Stores, Map, My game), a toolbar (⟳ reloads) and an offline screen. Every page gets [`gtafits-fixes.user.js`](app/src/main/assets/gtafits-fixes.user.js) injected before the site's own code runs. The script:
 
 - fixes Back jumping to the home page (the site pushes duplicate history entries)
 - marks Ultimate Edition-only stores and warns on items and outfits you can't buy on Standard
@@ -58,7 +58,7 @@ Fix-script test (runs the script in Chromium against fake gtafits pages; needs N
 - [ ] Standard edition: Stock 305 shows 🔒 Ultimate only and its page has the red box.
 - [ ] Switch to Ultimate in My game: the Stores tab reloads and shows ★ Ultimate.
 - [ ] Mark a store as found on its page: the My game count goes up.
-- [ ] Pull down at the top of Outfits to refresh. Dragging on Map pans the map and doesn't refresh.
+- [ ] Tap ⟳ to reload. Open the Outfits filter, drag inside it: it scrolls and closes normally.
 - [ ] Airplane mode: "Can't reach GTA Fits" shows, and Retry works once you're back online.
 - [ ] Share a gtafits store link to GTA Fits: it opens in the Stores tab.
 - [ ] On `/outfits/create`, the photo picker opens; cancel it, then open it again.
