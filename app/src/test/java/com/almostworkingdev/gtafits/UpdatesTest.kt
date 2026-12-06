@@ -19,17 +19,18 @@ class UpdatesTest {
         assertFalse(Updates.isNewer("garbage", 12))
     }
 
-    @Test fun parse() {
-        assertEquals(Updates.Release("v3", "https://x", null), Updates.parse("""{"tag_name":"v3","html_url":"https://x"}"""))
-        assertNull(Updates.parse("nope"))
-        assertNull(Updates.parse("""{"message":"Not Found"}"""))
-    }
-
-    @Test fun parseFindsApkAsset() {
-        val json = """{"tag_name":"v4","html_url":"https://x","assets":[
-            {"name":"notes.txt","browser_download_url":"https://d/notes.txt"},
-            {"name":"gtafits.apk","browser_download_url":"https://d/gtafits.apk"}]}"""
-        assertEquals("https://d/gtafits.apk", Updates.parse(json)?.apkUrl)
+    @Test fun releaseFromRedirect() {
+        assertEquals(
+            Updates.Release(
+                "v4",
+                "https://github.com/almostworkingdev/gtafits-app/releases/tag/v4",
+                "https://github.com/almostworkingdev/gtafits-app/releases/download/v4/gtafits.apk",
+            ),
+            Updates.fromLocation("https://github.com/almostworkingdev/gtafits-app/releases/tag/v4"),
+        )
+        assertNull(Updates.fromLocation(null))
+        assertNull(Updates.fromLocation("https://github.com/almostworkingdev/gtafits-app/releases"))
+        assertNull(Updates.fromLocation("https://github.com/login?return_to=x"))
     }
 
     @Test fun downloadedApkNamesAndCleanup() {

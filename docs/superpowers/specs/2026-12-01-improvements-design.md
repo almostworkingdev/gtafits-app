@@ -50,3 +50,11 @@ Scott wants to see from the feed which outfits contain pieces from Ultimate-only
   - laid over the picture when the link is an image card
 - Outfits never opened stay unmarked.
 - Userscript 1.2.0. It ships through the remote fix-script update, with no APK.
+
+## Round 4: update check without the GitHub API
+
+On the phone, "Check for updates" said it couldn't check, and "Update ready" never appeared. The likely cause is the unauthenticated GitHub API limit: 60 requests an hour per IP, and mobile networks share IPs (CGNAT).
+- `Updates.latest()` now reads the `Location` of `https://github.com/almostworkingdev/gtafits-app/releases/latest`, which redirects to `/releases/tag/vN`, and builds the APK URL as `/releases/download/vN/gtafits.apk`.
+- No API calls remain.
+- A failed manual check shows the reason.
+- Phones on v4 or older still use the API check, so this version is installed through the browser once.

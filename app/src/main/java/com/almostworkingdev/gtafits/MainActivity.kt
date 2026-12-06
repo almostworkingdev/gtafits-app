@@ -246,13 +246,17 @@ class MainActivity : AppCompatActivity(), WebTab.Host {
         readyApk?.let { if (manual) offerInstall(it) ; return }
         thread {
             SelfUpdate.cleanUp(this)
-            val release = Updates.latest()
+            val result = Updates.latest()
+            val release = result.getOrNull()
             val newer = release != null && Updates.isNewer(release.tag, BuildConfig.VERSION_CODE)
             val apk = if (newer) SelfUpdate.download(this, release!!) else null
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 when {
-                    release == null -> if (manual) toast("Couldn't check for updates")
+                    release == null -> if (manual) {
+                        val why = result.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
+                        toast("Couldn't check for updates: $why")
+                    }
                     !newer -> if (manual) toast("You're up to date")
                     apk != null -> {
                         readyApk = apk

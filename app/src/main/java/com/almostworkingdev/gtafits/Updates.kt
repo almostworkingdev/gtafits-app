@@ -1,14 +1,17 @@
 package com.almostworkingdev.gtafits
 
-import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Native app updates: compares the latest GitHub Release tag (v<versionCode>) with this build. */
+/**
+ * Native app updates: compares the latest GitHub Release tag (v<versionCode>) with this build.
+ * Uses the github.com "latest release" redirect, not api.github.com: the API allows only 60
+ * unauthenticated requests an hour per IP, and phones on mobile data share IPs.
+ */
 object Updates {
-    private const val API = "https://api.github.com/repos/almostworkingdev/gtafits-app/releases/latest"
+    private const val REPO = "https://github.com/almostworkingdev/gtafits-app"
+    private val TAG_URL = Regex("""^${Regex.escape(REPO)}/releases/tag/(v\d+)$""")
 
-    /** [apkUrl] is the release's .apk asset, null if it has none (then the release page is opened instead). */
     data class Release(val tag: String, val url: String, val apkUrl: String?)
 
     fun versionOf(tag: String): Int? = Regex("""v(\d+)""").matchEntire(tag)?.groupValues?.get(1)?.toIntOrNull()
@@ -21,27 +24,23 @@ object Updates {
     fun isStaleApk(name: String, current: Int): Boolean =
         (versionOf(name.removePrefix("update-").removeSuffix(".apk")) ?: 0) <= current
 
-    fun parse(json: String): Release? = try {
-        val o = JSONObject(json)
-        val assets = o.optJSONArray("assets")
-        val apk = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
-            .firstOrNull { it.optString("name").endsWith(".apk") }?.optString("browser_download_url")
-        Release(o.getString("tag_name"), o.getString("html_url"), apk)
-    } catch (e: Exception) {
-        null
+    /** Builds the release from where /releases/latest redirects to. Every release carries gtafits.apk (see build.yml). */
+    fun fromLocation(location: String?): Release? {
+        val tag = location?.let { TAG_URL.matchEntire(it) }?.groupValues?.get(1) ?: return null
+        return Release(tag, "$REPO/releases/tag/$tag", "$REPO/releases/download/$tag/gtafits.apk")
     }
 
-    fun latest(): Release? = try {
-        val c = URL(API).openConnection() as HttpURLConnection
-        c.connectTimeout = 5000
-        c.readTimeout = 5000
-        c.setRequestProperty("Accept", "application/vnd.github+json")
+    /** The failure message says why, so "Couldn't check for updates" can be diagnosed. */
+    fun latest(): Result<Release> = runCatching {
+        val c = URL("$REPO/releases/latest").openConnection() as HttpURLConnection
+        c.instanceFollowRedirects = false
+        c.connectTimeout = 10_000
+        c.readTimeout = 10_000
         try {
-            if (c.responseCode == 200) parse(c.inputStream.bufferedReader().readText()) else null
+            val code = c.responseCode
+            fromLocation(c.getHeaderField("Location")) ?: error("GitHub answered $code")
         } finally {
             c.disconnect()
         }
-    } catch (e: Exception) {
-        null
     }
 }
