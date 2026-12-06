@@ -141,9 +141,6 @@ class WebTab(
             host.onUrl(tab)
         }
 
-        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-            if (Links.isAd(request.url.toString())) WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0))) else null
-
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
             PageLog.add("${tab.name.lowercase()}: HTTP ${response.statusCode} ${request.method} ${request.url}")
         }
