@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GTA 6 Fits – Fixes
 // @namespace    hausofstezi.gtafits
-// @version      1.2.0
+// @version      1.2.1-test-noback
 // @description  Fixes the back button, marks Ultimate Edition-only stores, and shows how each store unlocks on gtafits.com
 // @match        https://gtafits.com/*
 // @match        https://www.gtafits.com/*
@@ -17,8 +17,9 @@
      The site pushes the same URL into history twice when you open a page,
      so "back" lands on a copy of the page or skips past where you were.
      Pushing a URL you're already on now replaces it instead. */
+  // TEST: back fix off, to see if it stops the feed filter from updating after the first use.
   const realPush = history.pushState;
-  history.pushState = function (state, title, url) {
+  if (false) history.pushState = function (state, title, url) {
     try {
       const next = new URL(url == null ? location.href : url, location.href);
       if (next.href === location.href) return history.replaceState(state, title, url);
