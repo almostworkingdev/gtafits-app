@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GTA 6 Fits – Fixes
 // @namespace    hausofstezi.gtafits
-// @version      1.2.0
+// @version      1.1.0
 // @description  Fixes the back button, marks Ultimate Edition-only stores, and shows how each store unlocks on gtafits.com
 // @match        https://gtafits.com/*
 // @match        https://www.gtafits.com/*
@@ -48,12 +48,11 @@
   const DEFAULT_MSG = 'Has to be discovered. Drive through its area to reveal it on the map; it isn\'t unlocked automatically.';
 
   /* ---------- settings ---------- */
-  const K = 'gfp:settings', KF = 'gfp:found', KO = 'gfp:outfits';
+  const K = 'gfp:settings', KF = 'gfp:found';
   const load = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.getItem(k) || '{}')); } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const settings = load(K, { edition: 'standard', hideLocked: false, buyNow: false });
   const found = load(KF, {});
-  const outfits = load(KO, {}); // outfit id -> number of Ultimate-only stores, learned when the outfit is opened
 
   const idFromHref = (href) => { const m = /\/stores\/(\d+)/.exec(href || ''); return m ? m[1] : null; };
   const info = (id) => STORES[id] || { t: 'discover', msg: DEFAULT_MSG };
@@ -91,7 +90,6 @@
   .gfp-panel h3{margin:0 0 10px;font-size:16px}.gfp-panel label{display:flex;gap:8px;align-items:center;margin:8px 0}
   .gfp-panel .gfp-seg{display:flex;gap:6px}.gfp-panel .gfp-seg button{flex:1;background:#2a2d36;margin:0}
   .gfp-panel .gfp-seg button.on{background:#ff3d8b}.gfp-small{color:#999;font-size:12px}
-  .gfp-over{position:absolute;top:8px;left:8px;margin:0;z-index:5;box-shadow:0 2px 6px rgba(0,0,0,.5)}
   .gfp-hidden{display:none!important}`;
 
   /* ---------- page patching ---------- */
@@ -118,31 +116,6 @@
       const isList = /^\/stores\/?$/.test(location.pathname);
       const hide = (settings.hideLocked && locked(id)) || (settings.buyNow && !available(id));
       (a.closest('.rounded-card') || a).classList.toggle('gfp-hidden', isList && hide);
-    });
-  }
-
-  function annotateOutfits() {
-    // Feed cards don't list stores, so only outfits opened before can be marked
-    const root = document.querySelector('main') || document.body;
-    root.querySelectorAll('a[href*="/outfit/"]').forEach((a) => {
-      const m = /\/outfit\/([^/?#]+)/.exec(a.getAttribute('href') || '');
-      if (!m) return;
-      const badge = !outfits[m[1]] ? null
-        : settings.edition === 'standard' ? ['gfp-red', '🔒 Ultimate items'] : ['gfp-gold', '★ Ultimate items'];
-      const key = badge ? badge.join('') : 'none';
-      if (a.dataset.gfpo === key) return;
-      a.querySelectorAll(':scope > .gfp-b').forEach((b) => b.remove());
-      a.dataset.gfpo = key;
-      if (!badge) return;
-      const b = document.createElement('span');
-      b.className = 'gfp-b ' + badge[0];
-      b.textContent = badge[1];
-      b.title = 'This outfit has pieces from Ultimate Edition-only stores';
-      if (a.querySelector('img')) { // a picture card: put the badge over the picture
-        b.classList.add('gfp-over');
-        if (getComputedStyle(a).position === 'static') a.style.position = 'relative';
-      }
-      a.appendChild(b);
     });
   }
 
@@ -198,11 +171,6 @@
     if (!isOutfit && !isItem) { if (old) old.remove(); return; }
     const ids = [...document.querySelectorAll('main a[href*="/stores/"]')].map((a) => idFromHref(a.getAttribute('href'))).filter(Boolean);
     const h1 = document.querySelector('main h1');
-    const oid = (/^\/outfit\/([^/?#]+)/.exec(location.pathname) || [])[1];
-    if (oid && ids.length) { // remember for the feed badge; edition-independent
-      const n = new Set(ids.filter((id) => info(id).t === ULT)).size;
-      if ((outfits[oid] || 0) !== n) { if (n) outfits[oid] = n; else delete outfits[oid]; save(KO, outfits); }
-    }
     let msg = '';
     if (isItem && ids.length && ids.every(locked)) msg = '🔒 This item is only sold at Ultimate Edition stores, so you can\'t buy it on Standard.';
     else if (isItem && settings.buyNow && ids.length && !ids.some(available)) msg = '🛒 None of the stores you can shop at sell this yet. Find one of the stores below first.';
@@ -244,8 +212,8 @@
   function refresh(force) {
     if (busy) return;
     busy = true;
-    if (force) document.querySelectorAll('[data-gfp],[data-gfpo]').forEach((a) => { delete a.dataset.gfp; delete a.dataset.gfpo; });
-    try { annotateLinks(); annotateOutfits(); storeListNote(); storePageBox(); lockedSummary(); panel(); } finally { busy = false; }
+    if (force) document.querySelectorAll('[data-gfp]').forEach((a) => delete a.dataset.gfp);
+    try { annotateLinks(); storeListNote(); storePageBox(); lockedSummary(); panel(); } finally { busy = false; }
   }
 
   function start() {
